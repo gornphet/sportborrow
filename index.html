@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ระบบยืมอุปกรณ์กีฬา | Sports Borrowing Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        pastel: {
+                            bg: '#fdf4ff', // Light Pinkish background
+                            primary: '#d8b4fe', // Pastel Purple
+                            secondary: '#f9a8d4', // Pastel Pink
+                            accent: '#93c5fd', // Pastel Blue
+                            text: '#475569', // Soft Slate
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background: linear-gradient(135deg, #fdf4ff 0%, #eef2ff 50%, #f0fdf4 100%);
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+
+        /* Ultra Minimal Glass Panel */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.05);
+        }
+
+        /* Input Styling */
+        .input-minimal {
+            background: rgba(255, 255, 255, 0.8);
+            border: 1px solid #f3e8ff;
+            transition: all 0.3s ease;
+        }
+        .input-minimal:focus {
+            background: #fff;
+            border-color: #d8b4fe;
+            box-shadow: 0 0 0 4px rgba(216, 180, 254, 0.15);
+            outline: none;
+        }
+
+        /* Equipment Card */
+        .equip-card {
+            background: rgba(255, 255, 255, 0.6);
+            border: 1px solid #f3f4f6;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .equip-radio:checked + .equip-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-color: #d8b4fe;
+            box-shadow: 0 10px 20px -5px rgba(216, 180, 254, 0.3);
+            transform: translateY(-2px);
+        }
+        .equip-radio:checked + .equip-card .indicator {
+            background: linear-gradient(135deg, #e9d5ff, #fbcfe8);
+        }
+        /* Checkmark */
+        .equip-radio:checked + .equip-card .check-mark {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .equip-radio:disabled + .equip-card {
+            opacity: 0.5;
+            filter: grayscale(100%);
+            cursor: not-allowed;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+        }
+        .animate-float-slow {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .nav-btn.active { color: #a855f7; }
+        .nav-btn.active .nav-icon { 
+            background: linear-gradient(135deg, #f3e8ff, #fae8ff); 
+            color: #a855f7; 
+        }
+    </style>
+</head>
+<body class="text-slate-600 h-screen overflow-hidden flex flex-col md:flex-row">
+
+    <!-- Desktop Sidebar (Minimal) -->
+    <aside class="hidden md:flex flex-col w-72 bg-white/50 backdrop-blur-xl border-r border-white/50 h-full z-20">
+        <div class="p-8 flex items-center gap-3">
+            <div class="w-10 h-10 bg-gradient-to-br from-purple-300 to-pink-300 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-purple-200">
+                <i data-lucide="dumbbell" class="w-5 h-5"></i>
+            </div>
+            <span class="font-bold text-xl tracking-tight text-slate-700">SportsHub</span>
+        </div>
+        
+        <nav class="flex-1 px-6 space-y-3">
+            <button onclick="switchTab('borrow')" id="nav-borrow-desktop" class="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl font-medium transition-all duration-300 text-left hover:bg-white/60 group">
+                <i data-lucide="layout-grid" class="w-5 h-5 group-hover:text-purple-500 transition-colors"></i>
+                <span class="group-hover:text-purple-600 transition-colors">แจ้งยืมอุปกรณ์</span>
+            </button>
+            <button onclick="switchTab('status')" id="nav-status-desktop" class="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl font-medium transition-all duration-300 text-left hover:bg-white/60 group">
+                <i data-lucide="pie-chart" class="w-5 h-5 group-hover:text-pink-500 transition-colors"></i>
+                <span class="group-hover:text-pink-600 transition-colors">สถานะอุปกรณ์</span>
+            </button>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 h-full overflow-hidden relative w-full">
+        <!-- Soft background blobs -->
+        <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-purple-200/30 rounded-full blur-[100px] pointer-events-none translate-x-1/3 -translate-y-1/3"></div>
+        <div class="absolute bottom-0 left-0 w-[500px] h-[500px] bg-pink-200/30 rounded-full blur-[100px] pointer-events-none -translate-x-1/3 translate-y-1/3"></div>
+
+        <!-- Mobile Header -->
+        <div class="md:hidden flex items-center justify-between px-6 py-4 bg-white/70 backdrop-blur-xl border-b border-white/50 sticky top-0 z-30">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 bg-gradient-to-br from-purple-300 to-pink-300 rounded-xl flex items-center justify-center text-white shadow-md shadow-purple-100">
+                    <i data-lucide="dumbbell" class="w-5 h-5"></i>
+                </div>
+                <span class="font-bold text-lg text-slate-700">SportsHub</span>
+            </div>
+        </div>
+
+        <div class="h-full overflow-y-auto overflow-x-hidden p-4 md:p-10 pb-32 md:pb-10 w-full scroll-smooth">
+            <div class="max-w-4xl mx-auto w-full relative z-10">
+                
+                <!-- VIEW: BORROW FORM -->
+                <div id="view-borrow" class="transition-all duration-500 w-full">
+                    <div class="mb-6 md:mb-8 text-center md:text-left">
+                        <h1 class="text-3xl md:text-4xl font-bold text-slate-800 tracking-tight mb-2">ยืมอุปกรณ์กีฬา</h1>
+                        <p class="text-slate-400 font-light">กรอกข้อมูลด้านล่างเพื่อทำการจองอุปกรณ์</p>
+                    </div>
+
+                    <!-- RULES / INSTRUCTIONS BOX -->
+                    <div class="max-w-3xl mx-auto mb-8 glass-panel p-6 rounded-3xl border-l-4 border-purple-300">
+                        <h3 class="font-bold text-slate-700 mb-4 flex items-center gap-2 text-lg">
+                            <i data-lucide="info" class="w-5 h-5 text-purple-500"></i>
+                            ข้อกำหนดการยืม
+                        </h3>
+                        <ul class="space-y-3 text-sm text-slate-600">
+                            <li class="flex items-start gap-3">
+                                <span class="bg-purple-100 text-purple-600 rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-0.5 shrink-0 shadow-sm">1</span>
+                                <span class="leading-relaxed">การลงทะเบียนยืมอุปกรณ์ เวลารับอุปกรณ์ต้องเป็น <strong class="text-slate-800">วันและเวลาราชการ</strong> เท่านั้น</span>
+                            </li>
+                            <li class="flex items-start gap-3">
+                                <span class="bg-purple-100 text-purple-600 rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-0.5 shrink-0 shadow-sm">2</span>
+                                <span class="leading-relaxed">สามารถยืมอุปกรณ์ได้ครั้งละ <strong class="text-slate-800">1 อุปกรณ์ ต่อ 1 คน</strong></span>
+                            </li>
+                            <li class="flex items-start gap-3">
+                                <span class="bg-purple-100 text-purple-600 rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-0.5 shrink-0 shadow-sm">3</span>
+                                <span class="leading-relaxed">หลักฐานการยืม: <strong class="text-slate-800">สำเนาบัตรประจำตัวประชาชนตัวจริง</strong></span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="max-w-3xl mx-auto space-y-6">
+                        <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;"></iframe>
+                        <form 
+                            id="borrowForm"
+                            action="https://docs.google.com/forms/d/e/1FAIpQLSdkmkq1VW0NEGaNVT2E5n7wcZJN2BSH_J2-0XDiDgucjaHptQ/formResponse" 
+                            method="POST" 
+                            target="hidden_iframe"
+                            onsubmit="handleSubmit()"
+                        >
+                            <!-- Personal Info -->
+                            <div class="glass-panel p-6 md:p-8 rounded-[2rem] mb-6">
+                                <div class="flex items-center gap-3 mb-6">
+                                    <div class="p-2 bg-purple-50 rounded-xl text-purple-500">
+                                        <i data-lucide="user" class="w-5 h-5"></i>
+                                    </div>
+                                    <h2 class="font-semibold text-lg text-slate-700">ข้อมูลผู้ยืม</h2>
+                                </div>
+                                
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <div class="col-span-1 md:col-span-2">
+                                        <label class="block text-xs font-medium text-slate-400 mb-2 ml-1 uppercase tracking-wider">ชื่อ-นามสกุล</label>
+                                        <input type="text" name="entry.809692856" required 
+                                            class="input-minimal w-full rounded-2xl px-5 py-3.5 text-slate-700 placeholder-slate-300 text-sm"
+                                            placeholder="เช่น รักดี มีวินัย">
+                                    </div>
+                                    <div class="col-span-1 md:col-span-2">
+                                        <label class="block text-xs font-medium text-slate-400 mb-2 ml-1 uppercase tracking-wider">ที่อยู่</label>
+                                        <textarea name="entry.2030948480" required rows="2"
+                                            class="input-minimal w-full rounded-2xl px-5 py-3.5 text-slate-700 placeholder-slate-300 text-sm resize-none"
+                                            placeholder="บ้านเลขที่, ถนน, ตำบล..."></textarea>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-400 mb-2 ml-1 uppercase tracking-wider">เบอร์โทรศัพท์</label>
+                                        <input type="tel" name="entry.2066537600" required 
+                                            class="input-minimal w-full rounded-2xl px-5 py-3.5 text-slate-700 placeholder-slate-300 text-sm"
+                                            placeholder="08x-xxxxxxx">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-400 mb-2 ml-1 uppercase tracking-wider">วันเวลาที่ยืม</label>
+                                        <div class="flex gap-3">
+                                            <input type="date" name="entry.1510529967" required 
+                                                class="input-minimal w-full rounded-2xl px-4 py-3.5 text-slate-700 text-sm cursor-pointer">
+                                            <input type="time" name="entry.115182160" required 
+                                                class="input-minimal w-full rounded-2xl px-4 py-3.5 text-slate-700 text-sm cursor-pointer">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Equipment Selection -->
+                            <div class="glass-panel p-6 md:p-8 rounded-[2rem]">
+                                <div class="flex items-center gap-3 mb-6">
+                                    <div class="p-2 bg-pink-50 rounded-xl text-pink-500">
+                                        <i data-lucide="trophy" class="w-5 h-5"></i>
+                                    </div>
+                                    <h2 class="font-semibold text-lg text-slate-700">เลือกอุปกรณ์</h2>
+                                    <span class="ml-auto text-xs text-pink-400 bg-pink-50 px-2 py-1 rounded-lg">เลือกได้ 1 ชิ้น</span>
+                                </div>
+                                
+                                <!-- Hidden input for Quantity (Locked to 1) -->
+                                <input type="hidden" id="formQuantity" name="entry.QUANTITY_PLACEHOLDER" value="1">
+
+                                <div class="grid grid-cols-2 gap-4" id="borrow-grid">
+                                    <!-- Rendered by JS -->
+                                </div>
+                            </div>
+
+                            <!-- Floating Submit Button -->
+                            <div class="pt-6 pb-2 sticky bottom-4 z-20">
+                                <button type="submit" 
+                                    class="w-full bg-gradient-to-r from-purple-400 to-pink-400 hover:from-purple-500 hover:to-pink-500 text-white font-semibold py-4 rounded-2xl shadow-lg shadow-purple-200 hover:shadow-xl hover:shadow-purple-300 hover:-translate-y-1 active:scale-[0.98] transition-all duration-300 flex items-center justify-center gap-3">
+                                    <span>ยืนยันการทำรายการ</span>
+                                    <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- VIEW: STATUS -->
+                <div id="view-status" class="hidden transition-all duration-500 w-full">
+                    <div class="mb-8 md:mb-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div class="text-center md:text-left w-full md:w-auto">
+                            <h1 class="text-3xl font-bold text-slate-800 tracking-tight">สถานะอุปกรณ์</h1>
+                            <p class="text-slate-400 font-light mt-1">เช็คจำนวนอุปกรณ์คงเหลือ</p>
+                        </div>
+                        <div class="flex gap-3 w-full md:w-auto justify-end">
+                             <button onclick="resetData()" class="p-3 text-slate-300 hover:text-pink-400 transition-colors rounded-xl hover:bg-white/50" title="รีเซ็ต">
+                                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                            </button>
+                            <button onclick="adminLogin()" id="admin-btn" class="relative z-10 flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-100 rounded-xl text-slate-500 hover:text-purple-600 hover:border-purple-200 transition-all shadow-sm text-sm font-medium">
+                                <i data-lucide="settings-2" class="w-4 h-4"></i>
+                                Admin
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-5" id="status-grid">
+                        <!-- Rendered by JS -->
+                    </div>
+
+                    <!-- Admin Panel (Minimal) -->
+                    <div id="admin-panel" class="hidden mt-8 glass-panel p-6 rounded-[2rem] border border-purple-100">
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="text-lg font-bold text-slate-700 flex items-center gap-2">
+                                <i data-lucide="shield" class="w-5 h-5 text-purple-400"></i> Admin
+                            </h2>
+                            <button onclick="logoutAdmin()" class="text-xs font-medium text-pink-400 hover:text-pink-600 bg-pink-50 px-3 py-1.5 rounded-lg transition-colors">Logout</button>
+                        </div>
+                        <div class="space-y-4" id="admin-inputs"></div>
+                        <div class="mt-6 flex justify-end">
+                            <button onclick="saveAdminChanges()" class="bg-slate-800 text-white px-6 py-3 rounded-xl hover:bg-slate-700 font-medium shadow-lg shadow-slate-200 text-sm transition-transform active:scale-95">
+                                บันทึกการแก้ไข
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Minimal Mobile Nav -->
+    <nav class="md:hidden fixed bottom-6 left-6 right-6 h-16 bg-white/80 backdrop-blur-xl border border-white/60 rounded-full flex justify-around items-center px-2 shadow-2xl shadow-purple-900/5 z-40">
+        <button onclick="switchTab('borrow')" id="nav-borrow-mobile" class="nav-btn active flex-1 h-full flex items-center justify-center gap-2 rounded-full transition-all">
+            <i data-lucide="layout-grid" class="w-5 h-5"></i>
+        </button>
+        <div class="w-px h-6 bg-slate-200"></div>
+        <button onclick="switchTab('status')" id="nav-status-mobile" class="nav-btn flex-1 h-full flex items-center justify-center gap-2 rounded-full transition-all">
+            <i data-lucide="pie-chart" class="w-5 h-5"></i>
+        </button>
+    </nav>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if(window.lucide) lucide.createIcons();
+            initInventory();
+            renderBorrowGrid();
+            renderStatus();
+            switchTab('borrow'); 
+        });
+
+        // Pastel Colors for Inventory Items
+        const pastelColors = {
+            purple: { bg: 'bg-purple-100', text: 'text-purple-600', ring: 'border-purple-200' },
+            pink: { bg: 'bg-pink-100', text: 'text-pink-600', ring: 'border-pink-200' },
+            blue: { bg: 'bg-blue-100', text: 'text-blue-600', ring: 'border-blue-200' },
+            orange: { bg: 'bg-orange-100', text: 'text-orange-600', ring: 'border-orange-200' },
+            slate: { bg: 'bg-slate-100', text: 'text-slate-600', ring: 'border-slate-200' },
+        };
+
+        const defaultInventory = [
+            { id: 'futsal', name: 'ลูกฟุตซอล', icon: '⚽', total: 20, used: 5, theme: 'orange', value: 'ลูกฟุตซอล' },
+            { id: 'football', name: 'ลูกฟุตบอล', icon: '⚽', total: 30, used: 12, theme: 'blue', value: 'ลูกฟุตบอล' },
+            { id: 'volleyball', name: 'ลูกวอลเลย์บอล', icon: '🏐', total: 15, used: 2, theme: 'purple', value: 'ลูกวอลเลย์บอล' },
+            { id: 'takraw', name: 'ลูกตะกร้อ', icon: '🧶', total: 25, used: 10, theme: 'pink', value: 'ลูกตะกร้อ' },
+            { id: 'petanque', name: 'ลูกเปตอง', icon: '⚫', total: 50, used: 0, theme: 'slate', value: 'ลูกเปตอง' }
+        ];
+
+        let inventory;
+        let isAdmin = false;
+        let selectedEquipIndex = -1;
+        // Lock quantity to 1 per requirement
+        const currentQty = 1; 
+
+        function initInventory() {
+            try {
+                inventory = JSON.parse(localStorage.getItem('sportsHubInventory'));
+                if (!Array.isArray(inventory) || inventory.length === 0) throw new Error("Invalid");
+                if(!inventory[0].theme) inventory = JSON.parse(JSON.stringify(defaultInventory)); // Migrate
+            } catch (e) {
+                inventory = JSON.parse(JSON.stringify(defaultInventory)); 
+                localStorage.setItem('sportsHubInventory', JSON.stringify(inventory));
+            }
+        }
+
+        function renderBorrowGrid() {
+            const container = document.getElementById('borrow-grid');
+            if(!container) return;
+            container.innerHTML = '';
+
+            inventory.forEach((item, index) => {
+                const available = item.total - item.used;
+                const isOut = available <= 0;
+                const theme = pastelColors[item.theme] || pastelColors.slate;
+                
+                const html = `
+                <label class="relative cursor-pointer group ${item.id === 'petanque' ? 'col-span-2' : ''}">
+                    <input type="radio" name="entry.727530795" value="${item.value}" 
+                           class="equip-radio sr-only" 
+                           ${isOut ? 'disabled' : ''}
+                           onchange="handleEquipSelect(${index})">
+                    
+                    <div class="equip-card h-full rounded-2xl p-4 flex flex-col items-center justify-center gap-3 active:scale-[0.98] ${isOut ? 'opacity-50' : 'hover:bg-white/80'}">
+                        
+                        <div class="relative">
+                            <div class="indicator w-14 h-14 ${theme.bg} rounded-full flex items-center justify-center text-2xl shadow-inner mb-1 transition-colors duration-300">
+                                ${item.icon}
+                            </div>
+                            <div class="check-mark absolute -top-1 -right-1 bg-green-500 text-white rounded-full p-1 opacity-0 transition-all duration-300 shadow-sm scale-50">
+                                <i data-lucide="check" class="w-3 h-3"></i>
+                            </div>
+                        </div>
+                        
+                        <div class="text-center w-full">
+                            <span class="font-semibold text-slate-600 text-sm block mb-1">${item.name}</span>
+                            <span class="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-full ${isOut ? 'bg-red-50 text-red-400' : 'bg-green-50 text-green-500'}">
+                                ${isOut ? 'Out of Stock' : `ว่าง: ${available}`}
+                            </span>
+                        </div>
+                    </div>
+                </label>
+                `;
+                container.insertAdjacentHTML('beforeend', html);
+            });
+            lucide.createIcons();
+        }
+
+        function handleEquipSelect(index) {
+            selectedEquipIndex = index;
+            // Quantity is always 1, no need to update display logic
+        }
+
+        function switchTab(tab) {
+            const borrowView = document.getElementById('view-borrow');
+            const statusView = document.getElementById('view-status');
+            const navBorrowD = document.getElementById('nav-borrow-desktop');
+            const navStatusD = document.getElementById('nav-status-desktop');
+            const navBorrowM = document.getElementById('nav-borrow-mobile');
+            const navStatusM = document.getElementById('nav-status-mobile');
+
+            // Reset Styles
+            const resetD = (el) => { if(el) { el.classList.remove('bg-white/60', 'text-purple-600', 'shadow-sm'); el.classList.add('hover:bg-white/60'); } };
+            const activeD = (el) => { if(el) { el.classList.add('bg-white/60', 'text-purple-600', 'shadow-sm'); el.classList.remove('hover:bg-white/60'); } };
+            const resetM = (el) => { if(el) el.classList.remove('text-purple-500'); else if(el) el.classList.add('text-slate-400'); };
+            const activeM = (el) => { if(el) el.classList.add('text-purple-500'); };
+
+            resetD(navBorrowD); resetD(navStatusD);
+            if(navBorrowM) navBorrowM.classList.remove('active');
+            if(navStatusM) navStatusM.classList.remove('active');
+
+            if (tab === 'borrow') {
+                borrowView.classList.remove('hidden', 'opacity-0', 'translate-y-4');
+                statusView.classList.add('hidden', 'opacity-0', 'translate-y-4');
+                activeD(navBorrowD);
+                if(navBorrowM) navBorrowM.classList.add('active');
+                renderBorrowGrid();
+            } else {
+                borrowView.classList.add('hidden', 'opacity-0', 'translate-y-4');
+                statusView.classList.remove('hidden', 'opacity-0', 'translate-y-4');
+                activeD(navStatusD);
+                if(navStatusM) navStatusM.classList.add('active');
+                renderStatus();
+            }
+            document.querySelector('.overflow-y-auto').scrollTop = 0;
+        }
+
+        function renderStatus() {
+            const grid = document.getElementById('status-grid');
+            if(!grid || !inventory) return;
+            grid.innerHTML = ''; 
+
+            inventory.forEach(item => {
+                const available = item.total - item.used;
+                const percentage = item.total > 0 ? (available / item.total) * 100 : 0;
+                const theme = pastelColors[item.theme] || pastelColors.slate;
+                let barColor = 'bg-green-400';
+                if(percentage < 20) barColor = 'bg-red-400';
+                else if(percentage < 50) barColor = 'bg-yellow-400';
+
+                grid.innerHTML += `
+                    <div class="glass-panel p-5 rounded-2xl flex items-center gap-4 hover:bg-white/80 transition-colors">
+                        <div class="w-14 h-14 ${theme.bg} rounded-2xl flex items-center justify-center text-2xl shrink-0">
+                            ${item.icon}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="font-bold text-slate-700">${item.name}</h3>
+                                <span class="text-xs font-bold ${available > 0 ? 'text-green-500' : 'text-red-400'} bg-white px-2 py-1 rounded-lg shadow-sm">
+                                    ${available} left
+                                </span>
+                            </div>
+                            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                <div class="${barColor} h-full rounded-full transition-all duration-1000" style="width: ${Math.max(0, percentage)}%"></div>
+                            </div>
+                            <div class="flex justify-between mt-1 text-[10px] text-slate-400">
+                                <span>Used: ${item.used}</span>
+                                <span>Total: ${item.total}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // --- Admin Functions ---
+        function adminLogin() {
+            if (isAdmin) {
+                const panel = document.getElementById('admin-panel');
+                panel.classList.toggle('hidden');
+                if(!panel.classList.contains('hidden')) { renderAdminInputs(); setTimeout(() => panel.scrollIntoView({behavior:'smooth'}), 100); }
+                return;
+            }
+            if (typeof Swal === 'undefined') {
+                const u = prompt("User:"); if(u==='admin'&&prompt("Pass:")==='055457600') confirmAdminLogin(); return;
+            }
+            Swal.fire({
+                title: 'Admin Access',
+                html: `<div class="space-y-3"><input id="u" class="input-minimal w-full px-4 py-2 rounded-xl text-center" placeholder="Username"><input type="password" id="p" class="input-minimal w-full px-4 py-2 rounded-xl text-center" placeholder="Password"></div>`,
+                confirmButtonColor: '#c084fc', confirmButtonText: 'Unlock', focusConfirm: false,
+                customClass: { popup: 'rounded-3xl glass-panel border-none' },
+                preConfirm: () => ({ u: document.getElementById('u').value.trim(), p: document.getElementById('p').value.trim() })
+            }).then((r) => { if(r.isConfirmed && r.value.u.toLowerCase()==='admin' && r.value.p==='055457600') confirmAdminLogin(); else if(r.isConfirmed) Swal.fire({icon:'error',title:'Access Denied',timer:1000,showConfirmButton:false,customClass:{popup:'rounded-3xl'}}); });
+        }
+
+        function confirmAdminLogin() {
+            isAdmin = true;
+            if(typeof Swal !== 'undefined') Swal.fire({icon:'success',title:'Unlocked',timer:800,showConfirmButton:false,customClass:{popup:'rounded-3xl'}});
+            document.getElementById('admin-btn').classList.add('border-purple-300','text-purple-600','bg-purple-50');
+            document.getElementById('admin-panel').classList.remove('hidden');
+            renderAdminInputs();
+        }
+
+        function renderAdminInputs() {
+            const container = document.getElementById('admin-inputs');
+            if(!container) return; container.innerHTML = '';
+            inventory.forEach((item, index) => {
+                const theme = pastelColors[item.theme] || pastelColors.slate;
+                container.innerHTML += `
+                    <div class="flex items-center gap-3 p-3 bg-white/50 rounded-xl border border-white">
+                        <div class="w-8 h-8 ${theme.bg} rounded-lg flex items-center justify-center shrink-0">${item.icon}</div>
+                        <span class="flex-1 text-sm font-medium text-slate-600 truncate">${item.name}</span>
+                        <div class="flex gap-2 w-32">
+                            <div class="w-1/2 text-center"><span class="text-[9px] text-slate-400 uppercase">Total</span><input type="number" min="0" value="${item.total}" onchange="updateInventory(${index}, 'total', this.value)" class="w-full text-center bg-white rounded-lg border-none text-sm py-1 shadow-sm"></div>
+                            <div class="w-1/2 text-center"><span class="text-[9px] text-slate-400 uppercase">Used</span><input type="number" min="0" value="${item.used}" onchange="updateInventory(${index}, 'used', this.value)" class="w-full text-center bg-white rounded-lg border-none text-sm py-1 shadow-sm"></div>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        function updateInventory(i, f, v) { if(inventory[i]) inventory[i][f] = parseInt(v)||0; }
+        function saveAdminChanges() {
+            localStorage.setItem('sportsHubInventory', JSON.stringify(inventory));
+            renderStatus();
+            if(typeof Swal !== 'undefined') Swal.fire({icon:'success',title:'Updated',timer:1000,showConfirmButton:false,customClass:{popup:'rounded-3xl'}});
+        }
+        function logoutAdmin() {
+            isAdmin = false;
+            document.getElementById('admin-panel').classList.add('hidden');
+            document.getElementById('admin-btn').classList.remove('border-purple-300','text-purple-600','bg-purple-50');
+        }
+        function resetData() {
+            if(confirm("Reset all data?")) {
+                inventory = JSON.parse(JSON.stringify(defaultInventory));
+                localStorage.setItem('sportsHubInventory', JSON.stringify(inventory));
+                renderStatus(); renderBorrowGrid();
+                if(isAdmin) renderAdminInputs();
+            }
+        }
+        function handleSubmit() {
+            if(typeof Swal !== 'undefined') Swal.fire({title:'Booking...',timerProgressBar:true,didOpen:()=>{Swal.showLoading()},customClass:{popup:'rounded-3xl'}});
+            setTimeout(() => {
+                if(typeof Swal !== 'undefined') Swal.fire({title:'Success!',icon:'success',confirmButtonColor:'#c084fc',customClass:{popup:'rounded-3xl'}}).then(()=>{document.getElementById('borrowForm').reset(); renderBorrowGrid();});
+                else alert("Success!");
+            }, 1500);
+        }
+    </script>
+</body>
+</html>
